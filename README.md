@@ -28,6 +28,7 @@ Import this GitHub repository, select Next.js, use Node.js 24, and add the two e
 
 ## Product behavior
 
+- On Cyber Monday the homepage opens a shareable `?collection=cyber-monday` collection. It includes only recent, unexpired listings whose source title or description explicitly mentions Cyber Monday (or Cyber Montag), not inferred discounts. The dated campaign ends after Monday night in the mainland US; all deals and saved finds remain available, and normal homepage browsing resumes automatically.
 - Search titles, merchants, categories and sources; filter by category and US, UK or Germany. German listings that explicitly mention store availability may be marked “In store”; check the original listing for participating locations.
 - Sort by newest or explicit listed percentage discount; price sorting only appears for a single currency.
 - Bookmark full deal records in this browser's local storage. There is no account, cross-device sync, or tracking.

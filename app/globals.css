@@ -212,6 +212,60 @@ h1 > span {
   color: #6b7465;
   margin-top: 29px;
 }
+.hero h1.campaign-heading {
+  font-size: clamp(40px, 4.9vw, 64px);
+}
+.campaign-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  margin-bottom: 22px;
+  border: 1px solid #d3dfc4;
+  border-radius: 12px;
+  background: #edf3e6;
+}
+.campaign-banner strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.campaign-banner p {
+  margin-top: 8px;
+  max-width: 540px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.collection-switch {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.collection-switch button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.collection-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.collection-switch span {
+  margin-left: 4px;
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .campaign-banner {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+  }
+}
 .hero-link {
   display: inline-flex;
   gap: 22px;
