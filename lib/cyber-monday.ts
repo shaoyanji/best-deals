@@ -2,6 +2,12 @@ import type { Deal } from "./types";
 
 export type Collection = "all" | "cyber-monday";
 
+const campaignMention = /\bcyber[\s-]*(?:monday|montag)\b/i;
+// This related-article link is repeated in otherwise unrelated source offers.
+// Remove it at selection time too, because cached listings have lost the HTML.
+const fuchsCrossPromotion =
+  /\bcyber[\s-]*monday\s+angebote\s+\d{4}\s*[»›]\s*die besten deals\s*&\s*sales im preischeck\b/gi;
+
 export function cyberMonday(now: number) {
   const year = new Date(now).getUTCFullYear();
   const novemberFirst = new Date(Date.UTC(year, 10, 1)).getUTCDay();
@@ -34,13 +40,15 @@ export function cyberMondayDeals(deals: Deal[], now: number): Deal[] {
   return deals.filter((deal) => {
     const published = Date.parse(deal.publishedAt);
     const expires = deal.expiresAt ? Date.parse(deal.expiresAt) : Infinity;
+    const description =
+      deal.source === "Schnäppchenfuchs"
+        ? deal.description.replace(fuchsCrossPromotion, "")
+        : deal.description;
     return (
       published <= now &&
       published >= now - 72 * 3600_000 &&
       expires > now &&
-      /\bcyber[\s-]*(?:monday|montag)\b/i.test(
-        `${deal.title} ${deal.description}`,
-      )
+      (campaignMention.test(deal.title) || campaignMention.test(description))
     );
   });
 }
