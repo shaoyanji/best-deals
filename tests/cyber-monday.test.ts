@@ -75,6 +75,47 @@ test("open and reloaded campaign links return to all deals after Monday", () => 
   assert.deepEqual(restored, { ...state, collection: "all" });
 });
 
+test("a repeated Schnäppchenfuchs cross-promotion does not qualify unrelated cached offers", () => {
+  const promo =
+    "🖤 Cyber Monday Angebote 2026 » Die besten Deals & Sales im Preischeck🦊 Verpasst nie wieder einen Preisfehler!";
+  const unrelated = [
+    {
+      ...deal,
+      id: "bonsai",
+      source: "Schnäppchenfuchs" as const,
+      title: "LEGO Botanicals Japanischer Roter Ahorn Bonsai-Baum für 32€",
+      description: `LEGO 10348 für 31,92€ inkl. Prime-Versand.${promo}Einschätzung: Ein echter Blickfang.`,
+    },
+    {
+      ...deal,
+      id: "headset",
+      source: "Schnäppchenfuchs" as const,
+      title: "Kingston HyperX Cloud II für 50€ – Gaming-Headset",
+      description: `Ein sehr beliebtes Gaming Headset.${promo}Einschätzung: Hoher Tragekomfort.`,
+    },
+  ];
+  assert.deepEqual(cyberMondayDeals(unrelated, now), []);
+  // Ordinary browsing retains both offers; only campaign membership changes.
+  assert.equal(
+    filterDeals(unrelated, "", "All finds", "all", "recent").length,
+    2,
+  );
+  assert.deepEqual(
+    cyberMondayDeals(
+      [
+        { ...unrelated[0], id: "title", title: "Cyber Montag LEGO Angebote" },
+        {
+          ...unrelated[1],
+          id: "body",
+          description: `${promo}Dieses Headset gibt es zum Cyber Monday mit Gutschein.`,
+        },
+      ],
+      now,
+    ).map((d) => d.id),
+    ["title", "body"],
+  );
+});
+
 test("old, future-dated and newly expired offers never enter the collection", () => {
   assert.deepEqual(
     cyberMondayDeals(
