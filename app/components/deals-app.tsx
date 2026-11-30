@@ -48,6 +48,11 @@ import {
   type BrowseState,
 } from "@/lib/browse-state";
 import { refreshFeed } from "@/lib/refresh-feed";
+import {
+  cyberMonday,
+  cyberMondayDeals,
+  type Collection,
+} from "@/lib/cyber-monday";
 
 const icons = [Grid2X2, Laptop, House, Shirt, Gamepad2, Leaf, ShoppingBag];
 const moneyLocales = { US: "en-US", UK: "en-GB", DE: "de-DE" };
@@ -306,9 +311,11 @@ function DealDialog({
 export default function DealsApp({
   initialFeed,
   initialBrowse,
+  initialNow,
 }: {
   initialFeed: Feed;
   initialBrowse: BrowseState;
+  initialNow: number;
 }) {
   const [feed, setFeed] = useState(initialFeed);
   const [query, setQuery] = useState(initialBrowse.query);
@@ -318,7 +325,10 @@ export default function DealsApp({
   const [savedDeals, setSavedDeals] = useState<Deal[]>([]);
   const [savedLoaded, setSavedLoaded] = useState(false);
   const [savedOnly, setSavedOnly] = useState(initialBrowse.savedOnly);
-  const [now, setNow] = useState(0);
+  const [collection, setCollection] = useState<Collection>(
+    initialBrowse.collection,
+  );
+  const [now, setNow] = useState(initialNow);
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   // History entries must still resolve after a stale listing is unsaved.
   const openedDeals = useRef(new Map<string, Deal>());
@@ -340,18 +350,22 @@ export default function DealsApp({
 
   useEffect(() => {
     const restore = () => {
-      const state = readBrowseState(window.location.search);
+      const state = readBrowseState(
+        window.location.search,
+        initialBrowse.collection,
+      );
       setQuery(state.query);
       setCategory(state.category);
       setRegion(state.region);
       setSort(state.sort);
       setSavedOnly(state.savedOnly);
+      setCollection(state.collection);
       setBrowseLoaded(true);
     };
     restore();
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, []);
+  }, [initialBrowse.collection]);
   useEffect(() => {
     if (!browseLoaded) return;
     const search = writeBrowseState(window.location.search, {
@@ -360,10 +374,11 @@ export default function DealsApp({
       region,
       sort,
       savedOnly,
+      collection,
     });
     const url = `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`;
     window.history.replaceState(window.history.state, "", url);
-  }, [browseLoaded, query, category, region, sort, savedOnly]);
+  }, [browseLoaded, query, category, region, sort, savedOnly, collection]);
   useEffect(() => {
     const restoreDialog = () => {
       const id = window.history.state?.bestdealsDeal;
@@ -422,7 +437,7 @@ export default function DealsApp({
   }, []);
   useEffect(() => {
     setPage(1);
-  }, [query, category, region, sort, savedOnly]);
+  }, [query, category, region, sort, savedOnly, collection]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 3500);
@@ -460,6 +475,7 @@ export default function DealsApp({
       region,
       sort,
       savedOnly: saved,
+      collection,
     });
     window.history.pushState(
       window.history.state,
@@ -492,7 +508,11 @@ export default function DealsApp({
   const allDeals = savedOnly
     ? savedDeals.map((d) => feed.deals.find((f) => f.id === d.id) ?? d)
     : feed.deals;
-  const filtered = filterDeals(allDeals, query, category, region, sort);
+  const campaign = cyberMonday(now);
+  const mondayDeals = cyberMondayDeals(feed.deals, now);
+  const collectionDeals =
+    !savedOnly && collection === "cyber-monday" ? mondayDeals : allDeals;
+  const filtered = filterDeals(collectionDeals, query, category, region, sort);
   const savedPending = savedOnly && !savedLoaded;
   const pricedCount = filtered.filter((deal) => deal.price !== null).length;
   const hasSearchFilters = query.trim() !== "" || category !== "All finds";
@@ -505,9 +525,10 @@ export default function DealsApp({
         : sort === "price"
           ? `${pricedCount} of ${filtered.length} finds have sortable prices. Finds without a price appear last. Confirm current prices at the source.`
           : "";
+  const featureDeals = campaign.active ? mondayDeals : feed.deals;
   const featured =
-    feed.deals.find((d) => d.image && d.category === "Tech") ??
-    feed.deals.find((d) => d.image);
+    featureDeals.find((d) => d.image && d.category === "Tech") ??
+    featureDeals.find((d) => d.image);
   const savedIds = savedDeals.map((d) => d.id);
   const clear = () => {
     setQuery("");
@@ -566,12 +587,17 @@ export default function DealsApp({
           <div className="hero-copy">
             <div className="eyebrow">
               <span className="live-dot" />
-              THE INTERNET’S GOOD FINDS, TOGETHER
+              {campaign.active
+                ? `CYBER MONDAY · ${campaign.label.toUpperCase()}`
+                : "THE INTERNET’S GOOD FINDS, TOGETHER"}
             </div>
-            <h1 id="hero-title">
-              Good finds.
+            <h1
+              id="hero-title"
+              className={campaign.active ? "campaign-heading" : undefined}
+            >
+              {campaign.active ? "Cyber Monday." : "Good finds."}
               <br />
-              <span>Great prices.</span>
+              <span>{campaign.active ? "Worth a look." : "Great prices."}</span>
               <svg
                 viewBox="0 0 264 15"
                 className="headline-underline"
@@ -581,12 +607,26 @@ export default function DealsApp({
               </svg>
             </h1>
             <p>
-              Skip the endless tabs. Discover worthwhile deals
-              <br className="desktop-break" /> from across the web, all in one
-              happy place.
+              {campaign.active
+                ? "Cyber Monday offers from the latest deal feeds. Compare regions, check the terms, and save the finds worth keeping."
+                : "Skip the endless tabs. Discover worthwhile deals from across the web, all in one happy place."}
             </p>
-            <a className="hero-link" href="#finds">
-              Meet your next good find <ArrowRight size={18} />
+            <a
+              className="hero-link"
+              href="#finds"
+              onClick={() => {
+                if (campaign.active) {
+                  navigateSaved(false);
+                  setCollection("cyber-monday");
+                  setQuery("");
+                  setCategory("All finds");
+                }
+              }}
+            >
+              {campaign.active
+                ? "Browse Cyber Monday"
+                : "Meet your next good find"}{" "}
+              <ArrowRight size={18} />
             </a>
             <div className="source-pills">
               <span>FOUND ACROSS</span>
@@ -608,7 +648,11 @@ export default function DealsApp({
                 onClick={() => openDeal(featured)}
               >
                 <div className="feature-top">
-                  <span>THE GOOD FIND EDIT</span>
+                  <span>
+                    {campaign.active
+                      ? "THE CYBER MONDAY EDIT"
+                      : "THE GOOD FIND EDIT"}
+                  </span>
                   <ArrowUpRight size={18} />
                 </div>
                 <ProductImage deal={featured} />
@@ -646,6 +690,39 @@ export default function DealsApp({
           id="finds"
           aria-labelledby="results-title"
         >
+          {!savedOnly && (campaign.active || collection === "cyber-monday") && (
+            <div className="campaign-banner">
+              <div>
+                <strong>
+                  <Tag size={17} aria-hidden="true" /> Cyber Monday ·{" "}
+                  {campaign.label}
+                </strong>
+                <p>
+                  {campaign.active
+                    ? "Offers mentioning Cyber Monday in recent source listings. Prices and stock can change; check each offer’s terms."
+                    : "Cyber Monday has wrapped up. Switch to all deals for the latest finds."}
+                </p>
+              </div>
+              <div
+                className="collection-switch"
+                role="group"
+                aria-label="Deal collection"
+              >
+                <button
+                  aria-pressed={collection === "cyber-monday"}
+                  onClick={() => setCollection("cyber-monday")}
+                >
+                  Cyber Monday <span>{mondayDeals.length}</span>
+                </button>
+                <button
+                  aria-pressed={collection === "all"}
+                  onClick={() => setCollection("all")}
+                >
+                  All deals
+                </button>
+              </div>
+            </div>
+          )}
           <div className="search-row">
             <div className="search-box">
               <Search size={21} />
@@ -709,7 +786,9 @@ export default function DealsApp({
           <div className="results-toolbar">
             <div>
               <div className="section-kicker">
-                A LITTLE DISCOVERY GOES A LONG WAY
+                {!savedOnly && collection === "cyber-monday"
+                  ? "THE CYBER MONDAY COLLECTION"
+                  : "A LITTLE DISCOVERY GOES A LONG WAY"}
               </div>
               <h2 id="results-title" ref={resultsTitleRef} tabIndex={-1}>
                 {savedOnly
@@ -718,7 +797,9 @@ export default function DealsApp({
                     ? "Your search results"
                     : category !== "All finds"
                       ? `${category} finds`
-                      : "Fresh finds, worth a look."}
+                      : collection === "cyber-monday"
+                        ? "Cyber Monday finds"
+                        : "Fresh finds, worth a look."}
                 {!savedPending && <span>{filtered.length}</span>}
               </h2>
             </div>
@@ -825,7 +906,9 @@ export default function DealsApp({
                   ? "Tap the bookmark on any deal to start your little shortlist."
                   : !feed.deals.length && !savedOnly
                     ? "Our sources are taking a moment. Try refreshing in a little while."
-                    : "Try a different search or give those filters a little breathing room."}
+                    : !savedOnly && collection === "cyber-monday"
+                      ? "No current Cyber Monday offers match these filters. Try another region or explore all deals."
+                      : "Try a different search or give those filters a little breathing room."}
               </p>
               <button
                 className="primary"
@@ -837,6 +920,7 @@ export default function DealsApp({
                     setCategory("All finds");
                     searchRef.current?.focus();
                   } else if (savedOnly) navigateSaved(false);
+                  else if (collection === "cyber-monday") setCollection("all");
                   else void refresh();
                 }}
               >
@@ -846,7 +930,9 @@ export default function DealsApp({
                     ? "Clear search and category"
                     : savedOnly
                       ? "Explore all finds"
-                      : "Try refreshing"}
+                      : collection === "cyber-monday"
+                        ? "Explore all deals"
+                        : "Try refreshing"}
                 <ArrowRight size={17} />
               </button>
             </div>

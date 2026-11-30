@@ -1,5 +1,6 @@
 import { categories, currencies, type Category, type Region } from "./types";
 import type { Sort } from "./filters";
+import type { Collection } from "./cyber-monday";
 
 export type BrowseState = {
   query: string;
@@ -7,9 +8,13 @@ export type BrowseState = {
   region: Region;
   sort: Sort;
   savedOnly: boolean;
+  collection: Collection;
 };
 
-export function readBrowseState(search: string): BrowseState {
+export function readBrowseState(
+  search: string,
+  defaultCollection: Collection = "all",
+): BrowseState {
   const params = new URLSearchParams(search);
   const category = params.get("category");
   const region = params.get("region");
@@ -27,6 +32,12 @@ export function readBrowseState(search: string): BrowseState {
         ? sort
         : "recent",
     savedOnly: params.get("saved") === "1",
+    collection:
+      params.get("collection") === "cyber-monday"
+        ? "cyber-monday"
+        : params.has("collection")
+          ? "all"
+          : defaultCollection,
   };
 }
 
@@ -38,6 +49,7 @@ export function writeBrowseState(search: string, state: BrowseState): string {
     region: state.region === "all" ? "" : state.region,
     sort: state.sort === "recent" ? "" : state.sort,
     saved: state.savedOnly ? "1" : "",
+    collection: state.collection,
   };
   for (const [key, value] of Object.entries(values)) {
     if (value) params.set(key, value);
