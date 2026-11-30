@@ -49,6 +49,7 @@ import {
 } from "@/lib/browse-state";
 import { refreshFeed } from "@/lib/refresh-feed";
 import {
+  activeCollection,
   cyberMonday,
   cyberMondayDeals,
   type Collection,
@@ -325,10 +326,11 @@ export default function DealsApp({
   const [savedDeals, setSavedDeals] = useState<Deal[]>([]);
   const [savedLoaded, setSavedLoaded] = useState(false);
   const [savedOnly, setSavedOnly] = useState(initialBrowse.savedOnly);
-  const [collection, setCollection] = useState<Collection>(
+  const [requestedCollection, setCollection] = useState<Collection>(
     initialBrowse.collection,
   );
   const [now, setNow] = useState(initialNow);
+  const collection = activeCollection(requestedCollection, now);
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   // History entries must still resolve after a stale listing is unsaved.
   const openedDeals = useRef(new Map<string, Deal>());
@@ -690,7 +692,7 @@ export default function DealsApp({
           id="finds"
           aria-labelledby="results-title"
         >
-          {!savedOnly && (campaign.active || collection === "cyber-monday") && (
+          {!savedOnly && campaign.active && (
             <div className="campaign-banner">
               <div>
                 <strong>
@@ -698,9 +700,8 @@ export default function DealsApp({
                   {campaign.label}
                 </strong>
                 <p>
-                  {campaign.active
-                    ? "Offers mentioning Cyber Monday in recent source listings. Prices and stock can change; check each offer’s terms."
-                    : "Cyber Monday has wrapped up. Switch to all deals for the latest finds."}
+                  Offers mentioning Cyber Monday in recent source listings.
+                  Prices and stock can change; check each offer’s terms.
                 </p>
               </div>
               <div

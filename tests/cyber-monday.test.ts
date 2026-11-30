@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cyberMonday, cyberMondayDeals } from "../lib/cyber-monday";
+import {
+  activeCollection,
+  cyberMonday,
+  cyberMondayDeals,
+} from "../lib/cyber-monday";
+import { readBrowseState, writeBrowseState } from "../lib/browse-state";
 import { filterDeals } from "../lib/filters";
 import type { Deal } from "../lib/types";
 
@@ -52,6 +57,22 @@ test("collection includes explicit English and German campaigns without guessing
     ["monday", "german", "description"],
   );
   assert.equal(cyberMondayDeals(offers, now)[0].price, null);
+});
+
+test("open and reloaded campaign links return to all deals after Monday", () => {
+  const state = readBrowseState(
+    "?collection=cyber-monday&region=UK&q=headphones",
+  );
+  assert.equal(activeCollection(state.collection, now), "cyber-monday");
+  assert.equal(activeCollection("all", now), "all");
+  const ended = Date.parse("2026-12-01T08:00:00Z");
+  const collection = activeCollection(state.collection, ended);
+  assert.equal(collection, "all");
+  assert.equal(activeCollection("all", ended), "all");
+  const restored = readBrowseState(
+    writeBrowseState("", { ...state, collection }),
+  );
+  assert.deepEqual(restored, { ...state, collection: "all" });
 });
 
 test("old, future-dated and newly expired offers never enter the collection", () => {

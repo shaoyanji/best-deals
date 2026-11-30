@@ -19,6 +19,16 @@ export function cyberMonday(now: number) {
   };
 }
 
+// Expired campaign links must keep working as normal browsing links.
+export function activeCollection(
+  collection: Collection,
+  now: number,
+): Collection {
+  return collection === "cyber-monday" && !cyberMonday(now).active
+    ? "all"
+    : collection;
+}
+
 export function cyberMondayDeals(deals: Deal[], now: number): Deal[] {
   if (!cyberMonday(now).active) return [];
   return deals.filter((deal) => {
