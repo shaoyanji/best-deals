@@ -24,17 +24,17 @@ npm run build
 
 ## Deploy to Vercel
 
-Import this GitHub repository, select Next.js, use Node.js 24, and add the two environment variables above to production and preview. Vercel runs `npm run build` automatically. No paid services or cron jobs are required. Request-time refresh runs at most once per 15 minutes per healthy cache. Failed or empty refreshes wait one minute before retrying, without advancing the last successful update time; the attempt time is also shared through Supabase. Concurrent requests in one instance share one refresh. Across instances, occasional concurrent refreshes are harmless last-write-wins updates.
+Import this GitHub repository, select Next.js, use Node.js 24, and add the two environment variables above to production and preview. Vercel runs `npm run build` automatically. No paid services or cron jobs are required. Requests reuse a healthy, nonempty cache for 15 minutes. If any source fails or the cache is empty, requests can retry after one minute. The last successful update time is preserved when no source returns usable listings; a partial refresh with usable listings does advance it. Supabase also stores the attempt time. Concurrent requests in one instance share one refresh. Across instances, occasional concurrent refreshes are harmless last-write-wins updates.
 
 ## Product behavior
 
-- On Cyber Monday the homepage opens a shareable `?collection=cyber-monday` collection. It includes only recent, unexpired listings whose source title or description explicitly mentions Cyber Monday (or Cyber Montag), not inferred discounts. The dated campaign ends after Monday night in the mainland US; all deals and saved finds remain available, and normal homepage browsing resumes automatically.
+- During the Cyber Monday campaign, the homepage defaults to the Cyber Monday collection only when opened without a query string. Use `?collection=cyber-monday` to open or share the collection explicitly. It includes only recent, unexpired listings whose source title or description explicitly mentions Cyber Monday (or Cyber Montag), not inferred discounts. The dated campaign ends after Monday night in the mainland US; all deals and saved finds remain available, and normal homepage browsing resumes automatically.
 - Search titles, merchants, categories and sources; filter by category and US, UK or Germany. German listings that explicitly mention store availability may be marked “In store”; check the original listing for participating locations.
-- Sort by newest or explicit listed percentage discount; price sorting only appears for a single currency.
-- Bookmark full deal records in this browser's local storage. There is no account, cross-device sync, or tracking.
+- Sort by newest or explicit listed percentage discount. Price sorting is offered only when one region is selected, and is disabled if none of the matching listings has a structured price.
+- Bookmark full deal records in this browser's local storage. If the app can't save or remove a bookmark using `localStorage`, changes are kept in memory for the rest of the visit and are lost on reload. There is no account, cross-device sync, or tracking.
 - Open a detail dialog or follow the original source listing, which contains retailer links and deal conditions.
-- Exclude listings older than 72 hours and explicitly expired listings. Feed listings may still sell out or expire without an RSS update.
-- Refresh sources in parallel with timeouts. If a source fails, retain its still-recent cached listings and show a warning. Never substitute fabricated offers.
+- On feed refresh, exclude listings older than 72 hours and listings past their structured expiration time, when provided. Feed listings may still sell out or expire without an RSS update.
+- Refresh sources in parallel with timeouts. If a source fails, retain its still-recent, unexpired cached listings and show a warning when browsing the feed. Never substitute fabricated offers.
 - Render source content as plain text. HTTPS-only external links and images; no source HTML is injected.
 - Supabase stores only the shared feed cache. Row-level security and revoked client grants keep the table server-only. Keys never enter the browser bundle.
 
